@@ -16,13 +16,18 @@ format:
       - text: |
           #show heading: set text(size: 11pt, weight: "bold")
       - text: |
-          #let gutachtenkopf(art_gut, art_arbeit, stud_gang) = {
+          #let gutachtenkopf(art_gut, art_arbeit, stud_gang, titel, autorin) = {
             set par(justify: false)
             text(hyphenate: false)[
               #strong[#art_gut] zur #strong[#art_arbeit] im Studiengang #strong[#stud_gang]
             ]
             parbreak()
             v(1em)
+            [
+              #strong[Titel der Arbeit]: #titel
+
+              #strong[Autor:in]: #autorin
+            ]
           }
 execute:
   echo: false
@@ -113,18 +118,16 @@ bewertungsplot <- function(x) {
 #| output: asis
 knitr::raw_block(
   sprintf(
-    "#gutachtenkopf(%s, %s, %s)",
+    "#gutachtenkopf(%s, %s, %s, %s, %s)",
     typst_string(params$art_gut),
     typst_string(params$art_arbeit),
-    typst_string(params$stud_gang)
+    typst_string(params$stud_gang),
+    typst_string(params$titel),
+    typst_string(params$autorin)
   ),
   type = "typst"
 )
 ```
-
-**Titel der Arbeit**: `r params$titel`
-
-**Autor:in**: `r params$autorin`
 
 
 ## Zusammenfassende Beurteilung (Details siehe nachfolgende Punkte 1-4)
