@@ -3,3 +3,6 @@
 /template_files/
 template.pdf
 .Rhistory
+/assets/
+/.quarto/
+/template.typ

@@ -5,14 +5,26 @@ date: today
 date-format: "DD. MM. YYYY"
 lang: de
 format:
-  pdf:
+  typst:
     fontsize: 11pt
     papersize: a4
-    csquotes: true
+    margin:
+      x: 1in
+      y: 1in
+    fig-format: svg
     include-in-header:
       - text: |
-          \usepackage{setspace}
-execute: 
+          #show heading: set text(size: 11pt, weight: "bold")
+      - text: |
+          #let gutachtenkopf(art_gut, art_arbeit, stud_gang) = {
+            set par(justify: false)
+            text(hyphenate: false)[
+              #strong[#art_gut] zur #strong[#art_arbeit] im Studiengang #strong[#stud_gang]
+            ]
+            parbreak()
+            v(1em)
+          }
+execute:
   echo: false
   warning: false
   message: false
@@ -22,30 +34,93 @@ params:
   art_gut: "Erstgutachten"
   art_arbeit: "Bachelorarbeit"
   stud_gang: "Publizistik- und Kommunikationswissenschaft"
+  unterschrift: "assets/unterschrift_mb.png"
 ---
 
 ```{r setup}
 # Packages
-library(tidyverse); theme_set(theme_minimal())
+library(ggplot2)
+library(dplyr)
+library(tibble)
+library(stringr)
+
+theme_set(theme_minimal())
+
+# Punkte zentral definieren und Note berechnen
+punkte_abschnitte <- c(
+  part1 = 16L,
+  part2 = 42L,
+  part3 = 16L,
+  part4 = 10L
+)
+max_punkte_abschnitte <- c(
+  part1 = 20L,
+  part2 = 50L,
+  part3 = 20L,
+  part4 = 10L
+)
+
+stopifnot(
+  identical(names(punkte_abschnitte), names(max_punkte_abschnitte)),
+  all(punkte_abschnitte >= 0L),
+  all(punkte_abschnitte <= max_punkte_abschnitte),
+  sum(max_punkte_abschnitte) == 100L
+)
+
+summe_punkte <- sum(punkte_abschnitte)
+
+note <- cut(
+  summe_punkte,
+  breaks = c(-1, 49, 54, 59, 64, 69, 74, 79, 84, 89, 94, 100),
+  labels = c(
+    "5.0", "4.0", "3.7", "3.3", "3.0",
+    "2.7", "2.3", "2.0", "1.7", "1.3", "1.0"
+  ),
+  right = TRUE
+) |>
+  as.character()
+
+# Typst-Strings sicher escapen
+typst_string <- function(x) {
+  x <- gsub("\\", "\\\\", x, fixed = TRUE)
+  x <- gsub('"', '\\"', x, fixed = TRUE)
+  paste0('"', x, '"')
+}
 
 # Plot
-bewertungsplot = function(x) {
-  x %>% mutate(
-    Kriterium = str_wrap(Kriterium, width = 65),
-    Kriterium = factor(Kriterium, levels = rev(Kriterium))
-  ) %>% 
-    ggplot(aes(Bewertung, Kriterium)) + 
-    geom_point() + 
-    scale_x_continuous(breaks = c(1:5, 7), limits = c(1, 7), minor_breaks = NULL,
-                       labels = c("--", "-", "0", "+", "++", "n/a"), position = "top") + 
-    theme(axis.title.x.top = element_text(hjust = 0),
-          axis.text.y = element_text(hjust = 0)) + 
+bewertungsplot <- function(x) {
+  x |>
+    mutate(
+      Kriterium = str_wrap(Kriterium, width = 65),
+      Kriterium = factor(Kriterium, levels = rev(Kriterium))
+    ) |>
+    ggplot(aes(Bewertung, Kriterium)) +
+    geom_point() +
+    scale_x_continuous(
+      breaks = c(1:5, 7), limits = c(1, 7), minor_breaks = NULL,
+      labels = c("--", "-", "0", "+", "++", "n/a"), position = "top"
+    ) +
+    theme(
+      axis.title.x.top = element_text(hjust = 0),
+      axis.text.y = element_text(hjust = 0)
+    ) +
     labs(x = NULL, y = NULL)
 }
 ```
 
 
-**`r params$art_gut`** zur **`r params$art_arbeit`** im Studiengang **`r params$stud_gang`**
+```{r gutachtenkopf}
+#| output: asis
+knitr::raw_block(
+  sprintf(
+    "#gutachtenkopf(%s, %s, %s)",
+    typst_string(params$art_gut),
+    typst_string(params$art_arbeit),
+    typst_string(params$stud_gang)
+  ),
+  type = "typst"
+)
+```
 
 **Titel der Arbeit**: `r params$titel`
 
@@ -57,40 +132,16 @@ bewertungsplot = function(x) {
 {{< lipsum 1-1 >}}
 
 
-```{r}
-# Lade Punkte
-punkte = 1:4 %>% 
-  map(~knitr::load_cache(label = str_c("part", .x),
-                          object = str_c("punkte", .x))) %>% 
-  unlist()
-if (any(is.character(punkte))) sum_punkte = "NOT AVAILABLE" else sum_punkte = sum(punkte)
-```
+**Von 100 Punkten wurden erreicht**: `r summe_punkte`
 
-**Von 100 Punkten wurden erreicht**: `r sum_punkte`
-
-
-```{r}
-note = ifelse(
-  test = sum_punkte == "NOT AVAILABLE",
-  yes = "NOT AVAILABLE",
-  no = tibble(
-  punkte = 100:0,
-  note = c(
-    rep(1.0, 6),
-    rep(c(1.3, 1.7, 2.0, 2.3, 2.7, 3.0, 3.3, 3.7, 4.0), each = 5),
-    rep(5, 50)
-  )
-) %>% 
-  filter(punkte == sum_punkte) %>% 
-  pluck("note") %>% 
-  format(nsmall = 1)
-)
-```
 
 
 **Die Arbeit wird bewertet mit**: `r note`
 
-![](~/Downloads/unterschrift_mb.png){width="120px"}
+```{r unterschrift}
+#| out-width: "120px"
+knitr::include_graphics(path.expand(params$unterschrift))
+```
 
 Prof. Dr. Marko Bachl
 
@@ -100,8 +151,6 @@ Prof. Dr. Marko Bachl
 ## 1. Themenerfassung und Strukturierung in Gliederung und Einleitung
 
 ```{r part1}
-#| cache: true
-#| cache-rebuild: true
 #| fig-height: 2.0
 tribble(
   ~Kriterium, ~Bewertung,
@@ -109,22 +158,19 @@ tribble(
   "Begründung der Relevanz und der Aktualität des Themas in der Einleitung", 5,
   "Einordnung des Themas in den kommunikationswissenschaftlichen Kontext", 2,
   "logische Gliederung und angemessene Verbalisierung in der Einleitung", 4
-) %>% 
+) |>
   bewertungsplot()
-punkte1 = 16
 ```
 
 #### Anmerkungen
 
 {{< lipsum 2-2 >}}
 
-**Von 20 Punkten wurden erreicht**: `r punkte1`
+**Von `r max_punkte_abschnitte[["part1"]]` Punkten wurden erreicht**: `r punkte_abschnitte[["part1"]]`
 
 ## 2. Themenbearbeitung
 
 ```{r part2}
-#| cache: true
-#| cache-rebuild: true
 #| fig-height: 2.8
 tribble(
   ~Kriterium, ~Bewertung,
@@ -135,31 +181,27 @@ tribble(
   "angemessene Durchführung der Analyse", 3,
   "angemessene und zutreffende Darstellung der eigenen Untersuchungsergebnisse", 4,
   "kritische Reflexion der eigenen Ergebnisse und Ausblick auf weitere Forschung", 1
-) %>% 
+) |>
   bewertungsplot()
-punkte2 = 42
 ```
 
 #### Anmerkungen
 
 {{< lipsum 3-3 >}}
 
-**Von 50 Punkten wurden erreicht**: `r punkte2`
+**Von `r max_punkte_abschnitte[["part2"]]` Punkten wurden erreicht**: `r punkte_abschnitte[["part2"]]`
 
 ## 3. Quellenauswahl und Quellenauswertung
 
 ```{r part3}
-#| cache: true
-#| cache-rebuild: true
 #| fig-height: 1.6
 tribble(
   ~Kriterium, ~Bewertung,
   "Berücksichtigung relevanter und aktueller Literatur", 4,
   "ausreichender Umfang der verwendeten Quellen", 4,
   "kritische Distanz bei der Quellenauswahl und Quellenauswertung", 3
-) %>% 
+) |>
   bewertungsplot()
-punkte3 = 16
 ```
 
 #### Anmerkungen
@@ -167,22 +209,19 @@ punkte3 = 16
 {{< lipsum 4-4 >}}
 
 
-**Von 20 Punkten wurden erreicht**: `r punkte3`
+**Von `r max_punkte_abschnitte[["part3"]]` Punkten wurden erreicht**: `r punkte_abschnitte[["part3"]]`
 
 ## 4. Formale Aspekte
 
 ```{r part4}
-#| cache: true
-#| cache-rebuild: true
 #| fig-height: 1.6
 tribble(
   ~Kriterium, ~Bewertung,
   "korrekte äußere Form (z.B. Deckblatt, Erklärungen, Layout)", 5,
   "formal korrekte Verzeichnisse (v.a. Literatur)", 5,
   "korrekte Anwendung der Regeln der Rechtschreibung, Grammatik und Interpunktion; angemessener sprachlicher Stil; Silbentrennung", 5
-) %>% 
+) |>
   bewertungsplot()
-punkte4 = 10
 ```
 
 #### Anmerkungen
@@ -190,17 +229,15 @@ punkte4 = 10
 {{< lipsum 5-5 >}}
 
 
-**Von 10 Punkten wurden erreicht**: `r punkte4`
+**Von `r max_punkte_abschnitte[["part4"]]` Punkten wurden erreicht**: `r punkte_abschnitte[["part4"]]`
 
 {{< pagebreak >}}
 
 ## Erläuterung und Einordnung
 
-<!-- \begin{footnotesize} -->
-<!-- \begin{singlespace} -->
 Diese Vorlage verwenden wir an der Arbeitsstelle Digitale Forschungsmethoden zur Beurteilung wissenschaftlicher Arbeiten im Rahmen des Studiums am Institut für Publizistik- und Kommunikationswissenschaft der Freien Universität Berlin. Die Arbeiten sollen zeigen, dass die Studierenden in der Lage sind, innerhalb einer vorgegebenen Frist eine wissenschaftliche Frage selbständig zu bearbeiten. Dazu sollen die aktuellen wissenschaftlichen Erkenntnisse herangezogen und ggf. eigene empirische Untersuchungen angestellt werden. Die Arbeiten werden anhand einer grundsätzlich identischen Logik bewertet. Allerdings ist das anzulegende Bewertungsniveau dem theoretischen und praktischen Wissens- und Erkenntnisstand des jeweiligen Studiengangs sowie der Bearbeitungszeit anzupassen.
 
-Über die vier Bewertungsschwerpunkte hinweg können insgesamt 100 Punkte erreicht werden. Die Angaben zu den einzelnen Kriterien innerhalb der Bewertungsschwerpunkte sind qualitative Einordnungen. Sie haben \emph{keine direkte} Entsprechung in der Vergabe der Punkte, da sie je nach Arbeit unterschiedlich gewichtet werden. \emph{Extreme} Mängel in einem der vier Bewertungsschwerpunkte führen in der Regel zu einer Bewertung der gesamten Arbeit mit \emph{nicht ausreichend}.
+Über die vier Bewertungsschwerpunkte hinweg können insgesamt 100 Punkte erreicht werden. Die Angaben zu den einzelnen Kriterien innerhalb der Bewertungsschwerpunkte sind qualitative Einordnungen. Sie haben *keine direkte* Entsprechung in der Vergabe der Punkte, da sie je nach Arbeit unterschiedlich gewichtet werden. *Extreme* Mängel in einem der vier Bewertungsschwerpunkte führen in der Regel zu einer Bewertung der gesamten Arbeit mit *nicht ausreichend*.
 
 Die erreichten Punkte werden wie folgt in eine Note umgerechnet:
 
@@ -217,7 +254,3 @@ Die erreichten Punkte werden wie folgt in eine Note umgerechnet:
 | 59-55 | 3.7 | |
 | 54-50 | 4.0 | ausreichend -- eine Leistung, die trotz ihrer Mängel den Anforderungen noch entspricht |
 | 49-0 | 5.0 | nicht ausreichend -- eine Leistung mit erheblichen Mängeln, die den Anforderungen nicht entspricht. |
-
-
-<!-- \end{singlespace} -->
-<!-- \end{footnotesize} -->
