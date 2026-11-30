@@ -129,9 +129,9 @@ bewertungsplot <- function(x) {
 
 **Die Arbeit wird bewertet mit**: `r note`
 
-```{r unterschrift}
-#| out-width: "120px"
-knitr::include_graphics(path.expand(params$unterschrift))
+```{=typst}
+#box(image("{{< meta params.unterschrift >}}", width: 1.25in))
+#parbreak()
 ```
 
 Prof. Dr. Marko Bachl
