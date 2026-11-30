@@ -85,13 +85,6 @@ note <- cut(
 ) |>
   as.character()
 
-# Typst-Strings sicher escapen
-typst_string <- function(x) {
-  x <- gsub("\\", "\\\\", x, fixed = TRUE)
-  x <- gsub('"', '\\"', x, fixed = TRUE)
-  paste0('"', x, '"')
-}
-
 # Plot
 bewertungsplot <- function(x) {
   x |>
@@ -114,18 +107,13 @@ bewertungsplot <- function(x) {
 ```
 
 
-```{r gutachtenkopf}
-#| output: asis
-knitr::raw_block(
-  sprintf(
-    "#gutachtenkopf(%s, %s, %s, %s, %s)",
-    typst_string(params$art_gut),
-    typst_string(params$art_arbeit),
-    typst_string(params$stud_gang),
-    typst_string(params$titel),
-    typst_string(params$autorin)
-  ),
-  type = "typst"
+```{=typst}
+#gutachtenkopf(
+  [{{< meta params.art_gut >}}],
+  [{{< meta params.art_arbeit >}}],
+  [{{< meta params.stud_gang >}}],
+  [{{< meta params.titel >}}],
+  [{{< meta params.autorin >}}]
 )
 ```
 
